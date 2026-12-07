@@ -113,7 +113,7 @@ struct MissingFactorCard: View {
                 Text(message)
                     .font(.steadyLabel)
                     .foregroundStyle(SteadyColor.textPrimary)
-                Button("Que faire ?") { showsHelp = true }
+                Button("Que faire\u{00A0}?") { showsHelp = true }
                     .font(.steadyLabel)
                     .frame(minHeight: 44)
             }
@@ -127,7 +127,7 @@ struct MissingFactorCard: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityHint("Touche deux fois pour savoir quoi faire.")
-        .alert("Que faire ?", isPresented: $showsHelp) {
+        .alert("Que faire\u{00A0}?", isPresented: $showsHelp) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(help)

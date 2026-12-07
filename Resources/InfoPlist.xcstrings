@@ -1,0 +1,25 @@
+{
+  "sourceLanguage" : "fr",
+  "version" : "1.0",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "shouldTranslate" : false
+    },
+    "NSHealthShareUsageDescription" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steady lit ton sommeil, ta fréquence cardiaque au repos et tes pas pour calculer ton score de forme. Rien n’est écrit dans Santé."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steady reads your sleep, resting heart rate and steps to compute your form score. Nothing is written to Health."
+          }
+        }
+      }
+    }
+  }
+}

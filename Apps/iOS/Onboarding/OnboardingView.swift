@@ -188,7 +188,7 @@ private struct SourcePage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.m) {
-                Text("D’où viennent les données ?")
+                Text("D’où viennent les données\u{00A0}?")
                     .font(.steadyScreenTitle)
                     .foregroundStyle(SteadyColor.textPrimary)
                     .accessibilityAddTraits(.isHeader)
