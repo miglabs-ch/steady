@@ -11,12 +11,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # The label name keeps a "labeled" run from cancelling the regular run of the same PR.
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event.label.name }}
   cancel-in-progress: true
 
 jobs:
   core-linux:
     name: SteadyCore (Linux)
+    # Adding a label must not re-run the Linux jobs.
+    if: github.event.action != 'labeled'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     container:
@@ -32,29 +35,46 @@ jobs:
         run: swift test
 
   apple-macos:
-    name: Apple build (iOS + watchOS)
-    # macOS minutes are expensive: manual runs, or PRs labelled "macos" only.
+    name: Apple build and tests (iOS + watchOS)
+    # macOS minutes are expensive: manual runs, or adding the "macos" label to a PR.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request' &&
-       contains(github.event.pull_request.labels.*.name, 'macos'))
-    runs-on: macos-latest
+       github.event.action == 'labeled' &&
+       github.event.label.name == 'macos')
+    runs-on: macos-15
     timeout-minutes: 45
+    env:
+      XCODE_APP: /Applications/Xcode_16.4.app
+      XCODEGEN_VERSION: 2.49.0
+      XCODEGEN_SHA256: ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53
+      DERIVED_DATA: ${{ github.workspace }}/DerivedData
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Select Xcode
+        run: |
+          sudo xcode-select --switch "$XCODE_APP"
+          xcodebuild -version
+      - name: Install XcodeGen (checksum verified)
+        run: |
+          archive="$RUNNER_TEMP/xcodegen.zip"
+          curl -sSfL -o "$archive" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
+          echo "${XCODEGEN_SHA256}  $archive" | shasum -a 256 --check --strict -
+          unzip -q "$archive" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
       - name: Generate project
         run: xcodegen generate
-      - name: Build for iPhone simulator
+      - name: Test on iPhone simulator
         run: >-
-          xcodebuild build
+          xcodebuild test
           -project Steady.xcodeproj
           -scheme Steady
-          -destination 'generic/platform=iOS Simulator'
+          -destination 'platform=iOS Simulator,name=iPhone 16'
+          -derivedDataPath "$DERIVED_DATA"
           CODE_SIGNING_ALLOWED=NO
       - name: Build for Apple Watch simulator
         run: >-
@@ -62,10 +82,26 @@ jobs:
           -project Steady.xcodeproj
           -scheme SteadyWatch
           -destination 'generic/platform=watchOS Simulator'
+          -derivedDataPath "$DERIVED_DATA"
           CODE_SIGNING_ALLOWED=NO
+      - name: Check the Watch app bundle
+        run: |
+          app="$DERIVED_DATA/Build/Products/Debug-watchsimulator/SteadyWatch.app"
+          value=$(plutil -extract WKApplication raw -o - "$app/Info.plist")
+          if [ "$value" != "true" ]; then
+            echo "WKApplication is '$value' in $app/Info.plist, expected true"
+            exit 1
+          fi
+          if [ ! -d "$app/PlugIns/SteadyComplication.appex" ]; then
+            echo "SteadyComplication.appex is missing from $app/PlugIns"
+            ls -la "$app" "$app/PlugIns" || true
+            exit 1
+          fi
+          echo "WKApplication = true, complication embedded."
 
   anonymity:
     name: Anonymity and secrets
+    if: github.event.action != 'labeled'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -85,5 +121,11 @@ jobs:
           echo "${GITLEAKS_SHA256}  $archive" | sha256sum --check --strict -
           tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Install exiftool
+        run: |
+          if ! command -v exiftool >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends libimage-exiftool-perl
+          fi
       - name: Run anonymity check
         run: scripts/check-anonymity.sh
