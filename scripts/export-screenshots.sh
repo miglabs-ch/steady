@@ -76,22 +76,10 @@ started_at=$(mktemp "$diag/started.XXXXXX") # reference time for crash reports
 hashes="$diag/hashes.txt"
 : >"$hashes"
 
-# Prints the UDID of the first available simulator whose name matches one of the arguments, in order,
-# on the newest runtime.
+# Prints the UDID of an available simulator: the first of the names given, in order, else the first
+# device of the family; waits for CoreSimulator if needed (scripts/find-simulator.sh).
 find_device() {
-  xcrun simctl list devices available -j | python3 -c '
-import json, sys
-wanted = sys.argv[1:]
-data = json.load(sys.stdin)["devices"]
-runtimes = sorted(data, reverse=True)
-for name in wanted:
-    for runtime in runtimes:
-        for device in data[runtime]:
-            if device["name"] == name:
-                print(device["udid"])
-                sys.exit(0)
-sys.exit(1)
-' "$@"
+  "$(dirname "${BASH_SOURCE[0]}")/find-simulator.sh" "$@"
 }
 
 # Simulator.app gives the device a real display session; without it, an iOS app launched by
@@ -242,11 +230,11 @@ shoot_ios() {
   xcrun simctl shutdown "$udid"
 }
 
-iphone=$(find_device "iPhone 16 Pro" "iPhone 16") || die "no iPhone 16 simulator available"
-ipad=$(find_device "iPad Pro 13-inch (M4)" "iPad Air 13-inch (M2)" "iPad Pro 11-inch (M4)") \
+iphone=$(find_device iPhone "iPhone 16 Pro" "iPhone 16") || die "no iPhone simulator available"
+ipad=$(find_device iPad "iPad Pro 13-inch (M4)" "iPad Air 13-inch (M2)" "iPad Pro 11-inch (M4)") \
   || die "no iPad simulator available"
-watch=$(find_device "Apple Watch Series 10 (46mm)" "Apple Watch Series 10 (42mm)" "Apple Watch Ultra 2 (49mm)") \
-  || die "no Apple Watch simulator available"
+watch=$(find_device "Apple Watch" "Apple Watch Series 10 (46mm)" "Apple Watch Series 10 (42mm)" \
+  "Apple Watch Ultra 2 (49mm)") || die "no Apple Watch simulator available"
 
 echo "iPhone:"
 shoot_ios iphone "$iphone" today checkin trends
