@@ -52,7 +52,7 @@ public final class SwiftDataCheckInStore: CheckInStore {
 
     public func checkIns(from start: Date, through end: Date) throws -> [CheckIn] {
         let descriptor = FetchDescriptor<CheckInRecord>(
-            predicate: #Predicate { $0.day >= start && $0.day <= end },
+            predicate: #Predicate<CheckInRecord> { $0.day >= start && $0.day <= end },
             sortBy: [SortDescriptor(\.day)]
         )
         return try context.fetch(descriptor).map(\.checkIn)
@@ -77,7 +77,7 @@ public final class SwiftDataCheckInStore: CheckInStore {
     }
 
     private func record(on day: Date) throws -> CheckInRecord? {
-        var descriptor = FetchDescriptor<CheckInRecord>(predicate: #Predicate { $0.day == day })
+        var descriptor = FetchDescriptor<CheckInRecord>(predicate: #Predicate<CheckInRecord> { $0.day == day })
         descriptor.fetchLimit = 1
         return try context.fetch(descriptor).first
     }

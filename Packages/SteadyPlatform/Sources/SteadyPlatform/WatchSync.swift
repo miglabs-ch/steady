@@ -1,5 +1,6 @@
 #if canImport(WatchConnectivity)
 import Foundation
+import Observation
 import SteadyCore
 @preconcurrency import WatchConnectivity
 

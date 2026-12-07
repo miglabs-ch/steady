@@ -1,6 +1,7 @@
 import SteadyCore
 import SteadyDesign
 import SwiftUI
+import UIKit
 
 /// Health access denied (docs/design/SPECS.md § 7.1).
 struct AccessDeniedView: View {

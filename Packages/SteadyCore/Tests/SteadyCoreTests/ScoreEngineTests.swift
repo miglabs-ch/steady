@@ -112,7 +112,10 @@ struct ScoreEngineTests {
         #expect(goals.steps == 2_000)
     }
 
-    @Test(arguments: [(0, ScoreBand.easy), (39, .easy), (40, .steady), (69, .steady), (70, .strong), (100, .strong)])
+    @Test(arguments: [
+        (0, ScoreBand.easy), (39, ScoreBand.easy), (40, ScoreBand.steady),
+        (69, ScoreBand.steady), (70, ScoreBand.strong), (100, ScoreBand.strong),
+    ])
     func bands(score: Int, band: ScoreBand) {
         #expect(ScoreBand(score: score) == band)
     }
