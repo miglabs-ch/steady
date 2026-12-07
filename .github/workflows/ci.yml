@@ -36,12 +36,16 @@ jobs:
 
   apple-macos:
     name: Apple build and tests (iOS + watchOS)
-    # macOS minutes are expensive: manual runs, or adding the "macos" label to a PR.
+    # macOS minutes are expensive: manual runs, pushes to main, or adding the
+    # "macos" label to a PR from this repository (never a fork).
     if: >-
       github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' &&
+       github.ref == 'refs/heads/main') ||
       (github.event_name == 'pull_request' &&
        github.event.action == 'labeled' &&
-       github.event.label.name == 'macos')
+       github.event.label.name == 'macos' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: macos-15
     timeout-minutes: 45
     env:
