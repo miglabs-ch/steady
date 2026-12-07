@@ -29,8 +29,13 @@ simulator is not installed. Names stay the same.
    Release builds do not contain this code.
 2. `scripts/export-screenshots.sh` installs the apps on simulators, sets a clean status bar (9:41, full
    battery), switches dark and light appearance with `simctl ui`, launches each scene in English and saves
-   the screen with `simctl io screenshot`.
-3. The same script strips every EXIF, XMP, IPTC and author tag with `exiftool -all=`, then checks that
+   the screen with `simctl io screenshot`. It opens Simulator.app first (`OPEN_SIMULATOR=0` to skip), so the
+   device has a real display session.
+3. Each capture is checked, and the script stops with the simulator log and any new crash report when:
+   - the app process is no longer alive after the wait (`SETTLE_SECONDS`, 6 s by default);
+   - the image is the home screen (same hash as a screenshot taken with the app closed);
+   - two different scenes give the same image.
+4. The same script strips every EXIF, XMP, IPTC and author tag with `exiftool -all=`, then checks that
    nothing is left. `scripts/check-anonymity.sh` refuses any image that still carries metadata.
 
 ## In CI
