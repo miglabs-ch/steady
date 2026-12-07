@@ -47,7 +47,7 @@ jobs:
        github.event.label.name == 'macos' &&
        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       XCODE_APP: /Applications/Xcode_16.4.app
       XCODEGEN_VERSION: 2.49.0
@@ -102,6 +102,25 @@ jobs:
             exit 1
           fi
           echo "WKApplication = true, complication embedded."
+      # README screenshots: only on pushes to main, after the tests passed. The job uploads an
+      # artifact and never pushes; the PNG files are committed by hand (docs/screenshots/README.md).
+      - name: Install exiftool
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: command -v exiftool >/dev/null 2>&1 || brew install exiftool
+      - name: Capture screenshots (demo mode)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: scripts/export-screenshots.sh "$DERIVED_DATA/Build/Products" "$RUNNER_TEMP/screenshots"
+      - name: Upload screenshots
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots/*.png
+          if-no-files-found: error
+          retention-days: 30
 
   anonymity:
     name: Anonymity and secrets

@@ -46,6 +46,8 @@ final class AppModel {
     var trendsPeriod: TrendPeriod = .week
     var trendsMetric: TrendMetric = .score
     var trendsSelectedDay: Date?
+    /// iPad: start with the sidebar collapsed (used by the debug screenshot mode).
+    var isSidebarCollapsed = false
 
     init(
         settings: AppSettings,

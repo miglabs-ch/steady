@@ -9,6 +9,12 @@ struct SteadyApp: App {
     @State private var model: AppModel
 
     init() {
+        #if DEBUG
+        if let scene = ScreenshotScene.fromLaunchArguments() {
+            _model = State(initialValue: scene.makeModel())
+            return
+        }
+        #endif
         let container: ModelContainer
         do {
             container = try SwiftDataCheckInStore.makeContainer()

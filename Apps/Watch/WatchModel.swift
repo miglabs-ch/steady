@@ -14,11 +14,13 @@ final class WatchModel {
 
     private(set) var payload: WatchPayload?
 
-    init(sync: WatchSync, snapshots: SharedSnapshotStore, calendar: Calendar = .autoupdatingCurrent) {
+    /// `initialPayload` replaces the stored snapshot at launch (debug screenshot mode).
+    init(sync: WatchSync, snapshots: SharedSnapshotStore, calendar: Calendar = .autoupdatingCurrent,
+         initialPayload: WatchPayload? = nil) {
         self.sync = sync
         self.snapshots = snapshots
         self.calendar = calendar
-        payload = snapshots.load()
+        payload = initialPayload ?? snapshots.load()
         sync.onPayload = { [weak self] payload in
             self?.receive(payload)
         }

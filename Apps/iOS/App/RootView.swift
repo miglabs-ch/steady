@@ -92,6 +92,11 @@ struct SplitRootView: View {
                 detail
             }
         }
+        .onAppear {
+            if model.isSidebarCollapsed {
+                columnVisibility = .detailOnly
+            }
+        }
     }
 
     @ViewBuilder
