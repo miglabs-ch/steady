@@ -29,8 +29,12 @@ public enum SleepMath {
 
     /// Asleep time per night, keyed by the start of the day the night ends on.
     public static func nightlyTotals(_ intervals: [DateInterval], calendar: Calendar) -> [Date: TimeInterval] {
-        let grouped = Dictionary(grouping: intervals) { interval in
-            calendar.startOfDay(for: interval.end.addingTimeInterval(nightShift))
+        var grouped: [Date: [DateInterval]] = [:]
+        for interval in intervals {
+            let night = calendar.startOfDay(for: interval.end.addingTimeInterval(nightShift))
+            // Daytime naps (starting after noon) are not part of the night.
+            guard interval.start < night.addingTimeInterval(12 * 3600) else { continue }
+            grouped[night, default: []].append(interval)
         }
         return grouped.mapValues(mergedDuration)
     }
