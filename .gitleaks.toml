@@ -1,0 +1,7 @@
+# Used by `gitleaks dir .` in scripts/check-anonymity.sh: default rules, minus git internals and build output.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Git internals and ignored build output"
+paths = ['''(^|/)\.git/''', '''(^|/)\.build/''', '''(^|/)DerivedData/''']
