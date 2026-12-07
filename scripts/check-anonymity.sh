@@ -17,7 +17,11 @@ fail() {
   failed=1
 }
 
-mapfile -d '' files < <(git ls-files -z --cached --others --exclude-standard)
+mapfile -d '' listed < <(git ls-files -z --cached --others --exclude-standard)
+files=()
+for f in "${listed[@]}"; do
+  [[ -f "$f" ]] && files+=("$f") # skip files deleted but not yet staged
+done
 
 # 1a. E-mail addresses in files.
 bad_emails=$(grep -IEoh -- "$email_regex" "${files[@]}" 2>/dev/null | sort -u | grep -vxF "$allowed_email" || true)
