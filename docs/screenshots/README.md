@@ -31,10 +31,16 @@ simulator is not installed. Names stay the same.
    battery), switches dark and light appearance with `simctl ui`, launches each scene in English and saves
    the screen with `simctl io screenshot`. It opens Simulator.app first (`OPEN_SIMULATOR=0` to skip), so the
    device has a real display session.
-3. Each capture is checked, and the script stops with the simulator log and any new crash report when:
+3. The script first checks that the iOS build contains the screenshot mode (Debug configuration).
+   Each capture is checked, and the script stops with diagnostics when:
    - the app process is no longer alive after the wait (`SETTLE_SECONDS`, 6 s by default);
    - the image is the home screen (same hash as a screenshot taken with the app closed);
    - two different scenes give the same image.
+
+   The diagnostics are: what the app wrote on stdout and stderr (a Swift runtime trap prints its
+   `Fatal error: …` there), the unified log of the app process, the system log lines about the bundle,
+   and the crash reports written since the start of the run (`~/Library/Logs/DiagnosticReports` and the
+   simulator's own `CrashReporter` folder).
 4. The same script strips every EXIF, XMP, IPTC and author tag with `exiftool -all=`, then checks that
    nothing is left. `scripts/check-anonymity.sh` refuses any image that still carries metadata.
 

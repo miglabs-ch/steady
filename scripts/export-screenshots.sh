@@ -54,6 +54,20 @@ ios_app="$products/Debug-iphonesimulator/Steady.app"
 watch_app="$products/Debug-watchsimulator/SteadyWatch.app"
 [[ -d "$ios_app" ]] || die "missing $ios_app (build the Steady scheme for an iOS simulator first)"
 [[ -d "$watch_app" ]] || die "missing $watch_app (build the SteadyWatch scheme for a watchOS simulator first)"
+
+# The screenshot mode only exists in debug builds (#if DEBUG). Check that the iOS build has it, so that a
+# release-like build fails here with a clear message instead of starting on onboarding or real data.
+# Xcode 16 debug builds keep the code in <executable>.debug.dylib, next to a small launcher.
+has_screenshot_mode() {
+  local app="$1" executable binary
+  executable=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Info.plist")
+  for binary in "$app/$executable" "$app/$executable.debug.dylib"; do
+    [[ -f "$binary" ]] && grep -a -q "ScreenshotScene" "$binary" && return 0
+  done
+  return 1
+}
+has_screenshot_mode "$ios_app" \
+  || die "$ios_app has no screenshot mode: build the Debug configuration (xcodebuild test/build default)"
 mkdir -p "$out"
 
 # Every failure ends in die(): no PNG left in a "success" that only shows the home screen.
@@ -108,23 +122,43 @@ file_hash() {
   shasum -a 256 "$1" | cut -d ' ' -f 1
 }
 
-# Prints what helps to understand why an app is not on screen: recent unified log lines of the
-# process and of the system about the bundle, and new crash reports.
+# Prints what helps to understand why an app is not on screen: what the app wrote on stdout/stderr
+# (a Swift runtime trap prints its "Fatal error: …" message there, not in the unified log), the unified
+# log of the process itself, the system lines about the bundle, and crash reports, wherever they land.
+# dump_diagnostics <udid> <bundle> <executable> [pid] [output-prefix]
 dump_diagnostics() {
-  local udid="$1" bundle="$2" executable="$3"
+  local udid="$1" bundle="$2" executable="$3" pid="${4:-}" output="${5:-}"
   {
-    echo "---- simulator log (last 2 minutes, $executable / $bundle) ----"
+    if [[ -n "$output" ]]; then
+      local stream
+      for stream in stderr stdout; do
+        echo "---- app $stream ($executable) ----"
+        if [[ -s "$output.$stream" ]]; then tail -n 120 "$output.$stream"; else echo "(empty)"; fi
+      done
+    fi
+    if [[ -n "$pid" ]]; then
+      echo "---- simulator log of the process itself (pid $pid, last 2 minutes, info and debug included) ----"
+      xcrun simctl spawn "$udid" log show --last 2m --style compact --info --debug \
+        --predicate "processIdentifier == $pid" 2>&1 | tail -n 200 || true
+    fi
+    echo "---- simulator log about the bundle (last 2 minutes, $executable / $bundle) ----"
     xcrun simctl spawn "$udid" log show --last 2m --style compact \
-      --predicate "process == \"$executable\" OR eventMessage CONTAINS \"$bundle\"" 2>&1 | tail -n 150 || true
+      --predicate "process == \"$executable\" OR eventMessage CONTAINS \"$bundle\"" 2>&1 | tail -n 80 || true
     echo "---- crash reports since the start of this run ----"
-    local found=0 report
-    while IFS= read -r report; do
-      found=1
-      echo "== $report"
-      head -n 80 "$report"
-    done < <(find "$HOME/Library/Logs/DiagnosticReports" -newer "$started_at" -type f \
-      \( -name "$executable*" -o -name "*.ips" \) -exec grep -l -- "$executable" {} + 2>/dev/null || true)
-    ((found)) || echo "(none)"
+    # ReportCrash writes the report a few seconds after the process died: look several times.
+    local found=0 report tries=0
+    local places=("$HOME/Library/Logs/DiagnosticReports" "/Library/Logs/DiagnosticReports"
+      "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Library/Logs/CrashReporter")
+    while ((found == 0 && tries < 5)); do
+      while IFS= read -r report; do
+        found=1
+        echo "== $report"
+        head -n 120 "$report"
+      done < <(find "${places[@]}" -newer "$started_at" -type f \( -name "*.ips" -o -name "*.crash" \) \
+        -exec grep -l -e "$executable" -e "$bundle" {} + 2>/dev/null || true)
+      ((found)) || { tries=$((tries + 1)); sleep 2; }
+    done
+    ((found)) || echo "(none in: ${places[*]})"
     echo "----"
   } >&2
 }
@@ -147,15 +181,19 @@ home_screen_hash() {
 # capture <udid> <bundle> <executable> <scene> <file>
 capture() {
   local udid="$1" bundle="$2" executable="$3" scene="$4" file="$5"
-  local launched pid home_hash shot_hash previous
+  local launched pid="" home_hash shot_hash previous
 
   xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
   home_hash=$(home_screen_hash "$udid")
 
-  if ! launched=$(xcrun simctl launch --terminate-running-process "$udid" "$bundle" \
+  # The app's stdout and stderr go to host files (simulator apps are host processes), so that a
+  # "Fatal error: …" message is not lost.
+  local output="$diag/${file%.png}"
+  if ! launched=$(xcrun simctl launch --terminate-running-process \
+    --stdout="$output.stdout" --stderr="$output.stderr" "$udid" "$bundle" \
     -screenshots "$scene" "${language[@]}" 2>&1); then
     echo "$launched" >&2
-    dump_diagnostics "$udid" "$bundle" "$executable"
+    dump_diagnostics "$udid" "$bundle" "$executable" "" "$output"
     die "could not launch $bundle for $file"
   fi
   echo "    launch: $launched"
@@ -166,7 +204,7 @@ capture() {
 
   # Simulator apps are host processes: the pid must still be alive after the wait.
   if ! kill -0 "$pid" 2>/dev/null; then
-    dump_diagnostics "$udid" "$bundle" "$executable"
+    dump_diagnostics "$udid" "$bundle" "$executable" "$pid" "$output"
     die "$executable (pid $pid) is no longer running after ${settle_seconds}s, scene $scene ($file)"
   fi
 
@@ -175,12 +213,12 @@ capture() {
 
   shot_hash=$(file_hash "$out/$file")
   if [[ "$shot_hash" == "$home_hash" ]]; then
-    dump_diagnostics "$udid" "$bundle" "$executable"
+    dump_diagnostics "$udid" "$bundle" "$executable" "$pid" "$output"
     die "$file shows the home screen, not the app (process $pid alive but not in front)"
   fi
   previous=$(grep -F "$shot_hash " "$hashes" | cut -d ' ' -f 2 || true)
   if [[ -n "$previous" ]]; then
-    dump_diagnostics "$udid" "$bundle" "$executable"
+    dump_diagnostics "$udid" "$bundle" "$executable" "$pid" "$output"
     die "$file is identical to $previous: two different scenes gave the same image"
   fi
   echo "$shot_hash $file" >>"$hashes"

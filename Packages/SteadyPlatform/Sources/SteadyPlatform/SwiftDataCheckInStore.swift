@@ -38,9 +38,14 @@ public final class CheckInRecord {
 /// `CheckInStore` adapter backed by SwiftData, on the main context.
 @MainActor
 public final class SwiftDataCheckInStore: CheckInStore {
+    /// Kept on purpose: a `ModelContext` does not keep its container alive. If the container is
+    /// released (for example created in a local variable at launch), the next fetch or save hits a
+    /// SwiftData runtime trap (SIGTRAP), which is what killed the app on launch in demo mode.
+    private let container: ModelContainer
     private let context: ModelContext
 
     public init(container: ModelContainer) {
+        self.container = container
         context = container.mainContext
     }
 

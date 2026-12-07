@@ -65,3 +65,34 @@ struct AppModelTests {
         #expect(after < before)
     }
 }
+
+#if DEBUG
+/// The debug screenshot mode goes through the real SwiftData store, created in a local variable:
+/// these tests catch a store that does not keep its container alive (SIGTRAP on the first fetch).
+@Suite("Screenshot mode")
+@MainActor
+struct ScreenshotModeTests {
+    @Test("Launch arguments select the scene")
+    func launchArguments() {
+        #expect(ScreenshotScene.fromLaunchArguments(["Steady", "-screenshots", "today"]) == .today)
+        #expect(ScreenshotScene.fromLaunchArguments(["Steady", "-screenshots", "checkin", "-AppleLanguages", "(en)"])
+            == .checkIn)
+        #expect(ScreenshotScene.fromLaunchArguments(["Steady", "-screenshots", "pad-columns"]) == .padColumns)
+        #expect(ScreenshotScene.fromLaunchArguments(["Steady", "-screenshots"]) == nil)
+        #expect(ScreenshotScene.fromLaunchArguments(["Steady", "-screenshots", "nope"]) == nil)
+        #expect(ScreenshotScene.fromLaunchArguments(["Steady"]) == nil)
+    }
+
+    @Test("Every scene loads the demo data and accepts a check-in", arguments: ScreenshotScene.allCases)
+    func sceneModel(scene: ScreenshotScene) async throws {
+        let model = scene.makeModel()
+        #expect(model.isDemo)
+        #expect(model.settings.onboardingDone)
+        await model.refresh()
+        #expect(model.dashboard?.status == .ready)
+        #expect(!model.checkIns.isEmpty)
+        model.saveToday(energy: 4, mood: 3, note: "")
+        #expect(model.todayCheckIn?.energy == 4)
+    }
+}
+#endif

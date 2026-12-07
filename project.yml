@@ -130,6 +130,8 @@ schemes:
         Steady: all
         SteadyTests: [test]
     test:
+      # Debug on purpose: the screenshot mode (#if DEBUG) is captured from this build in CI.
+      config: Debug
       targets:
         - SteadyTests
   SteadyWatch:
