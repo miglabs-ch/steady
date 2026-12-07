@@ -84,6 +84,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Steady
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.example.steady
         INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: "NO"
+        INFOPLIST_KEY_WKApplication: "YES"
 
   # WidgetKit extension: circular and rectangular complications.
   SteadyComplication:
@@ -114,9 +115,9 @@ targets:
     platform: iOS
     sources:
       - Tests/SteadyTests
+    # SteadyCore comes through the host app; linking it again here would duplicate its symbols.
     dependencies:
       - target: Steady
-      - package: SteadyCore
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.steady.tests
