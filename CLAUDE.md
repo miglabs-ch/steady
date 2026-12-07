@@ -35,4 +35,6 @@ Steady is a public, anonymous showcase app (iPhone, iPad, Apple Watch). Keep it 
 ## Commands
 - Core tests (macOS or Linux): `cd Packages/SteadyCore && swift test`
 - Project: `xcodegen generate`, then open `Steady.xcodeproj`.
-- CI: `.github/workflows/ci.yml` (`core-linux`, `apple-macos` on demand or label `macos`, `anonymity`).
+- CI: `.github/workflows/ci.yml` (`core-linux`, `anonymity`; `apple-macos` on pushes to main, on demand or label `macos`).
+- Screenshots: `scripts/export-screenshots.sh` (macOS); in CI, the `screenshots` artifact of a push to main.
+  Debug builds accept `-screenshots <scene>`; keep that code under `#if DEBUG`.
