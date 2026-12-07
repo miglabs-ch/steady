@@ -1,0 +1,41 @@
+included:
+  - Apps
+  - Extensions
+  - Packages
+  - Tests
+excluded:
+  - Packages/SteadyCore/.build
+  - Packages/SteadyPlatform/.build
+
+disabled_rules:
+  - todo
+  - trailing_comma
+
+opt_in_rules:
+  - empty_count
+  - first_where
+  - force_unwrapping
+  - implicitly_unwrapped_optional
+  - modifier_order
+  - redundant_nil_coalescing
+  - sorted_imports
+  - toggle_bool
+  - unused_import
+
+line_length:
+  warning: 140
+  error: 200
+  ignores_comments: true
+
+identifier_name:
+  min_length: 2
+  excluded:
+    - id
+    - x
+    - y
+
+type_body_length:
+  warning: 300
+
+file_length:
+  warning: 500
